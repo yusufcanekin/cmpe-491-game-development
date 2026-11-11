@@ -42,6 +42,20 @@ The smoke script makes at most one live request. The evaluation call limit appli
 
 Each results directory contains `runs.jsonl` (boards, actions, cascades, decisions, model versions, usage, latency and errors), `summary.csv` (completion rates, Wilson 95% intervals, moves on wins, remaining goal on losses, dead boards and usage), and `config.json` (seeds, observation/prompt versions and call budget). Monetary cost is not estimated from token usage; use actual provider billing when reporting cost. These are **agent-based difficulty estimates**, not human difficulty. Twenty trials is exploratory, and the three level labels are provisional. No development/test split or human validation has been established.
 
+## Difficulty tuner
+
+`npm run tune` finds, per level, the move budget (or blue goal) at which a local agent's completion rate is closest to a target. No API calls.
+
+```
+npm run tune -- --agent=greedy --trials=200
+npm run tune -- --levels=2 --agent=mc --target=0.5 --trials=100 --out=tune-l2.json
+npm run tune -- --param=goal --target=0.3 --agent=greedy
+```
+
+Options: `--levels` (default all), `--agent` (`random`, `greedy`, `mc`; default `mc`), `--param` (`moves` or `goal`; default `moves`), `--target` (default 0.5), `--trials` per evaluated value (default 100), `--rollouts`, `--min`/`--max` (search range), `--workers` (default CPU count − 1) and `--out` (JSON report).
+
+It binary-searches the parameter, assuming the completion rate rises with moves and falls with the goal, and evaluates every value on the same refill seeds (1001 onward) so the comparison between values is paired. It then picks whichever neighbour of the crossing is closer to the target. Because that choice is made on the tuning seeds, the chosen value is re-measured on disjoint held-out seeds (50001 onward). Report the held-out rate, not the tuning rate. Episodes run in parallel worker threads. The initial board stays the level's fixture; only the budget or goal changes. The result is an agent-based estimate for that agent, not a human difficulty target.
+
 ## Rules and files
 
 Only swaps that create a match consume a move. Matches clear simultaneously; intersecting cells count once. Surviving tiles fall within their columns and empty top cells receive independent uniform draws from five colors. Cascades repeat until stable; all blue clears count. Victory is checked after full resolution, including on the last move. Dead boards end without reshuffling. Three version-1 fixtures are deterministically constructed from fixed fixture seeds. Restarting reproduces the initial board and refills for the same action sequence. UI JSON downloads include the trace and Jev decision metadata; mixed human/agent play should not be treated as a pure-policy evaluation.
@@ -51,6 +65,8 @@ Only swaps that create a match consume a move. Matches clear simultaneously; int
 - `public/src/simulate.js`: shared episode runner and summary statistics (CLI and browser).
 - `public/src/app.js`, `play.js`, `sim.js`, `chart.js`, `sim-worker.js`: UI (tabs, game view and animation, simulation view, chart/table, background worker).
 - `server/jev.js`: request builder and validated Jev adapter.
+- `public/src/tuning.js`: parameter search used by the tuner.
+- `scripts/tune.js`: difficulty tuner (parallel worker threads).
 - `scripts/evaluate.js`: headless corpus evaluation.
 - `scripts/serve.js`: local static server and same-origin Jev endpoint.
 

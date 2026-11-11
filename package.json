@@ -6,6 +6,7 @@
     "start": "node scripts/serve.js",
     "test": "node --test",
     "evaluate": "node scripts/evaluate.js",
+    "tune": "node scripts/tune.js",
     "jev:smoke": "node scripts/jev-smoke.js"
   }
 }

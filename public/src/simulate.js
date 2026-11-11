@@ -1,4 +1,4 @@
-import {Game, LEVELS} from './engine.js';
+import {Game} from './engine.js';
 import {observe, makePolicy} from './agents.js';
 
 export const FIRST_SEED = 1001;
@@ -7,11 +7,15 @@ export const seedList = (trials, first = FIRST_SEED) => Array.from({length: tria
 /**
  * Play one episode. The initial board is the level's fixed fixture; `seed` only drives refills.
  * `choose(observation)` may be sync or async and returns an action id or a decision object.
+ * Optional `moves` / `goal` replace the level's move budget / blue goal (used by the difficulty tuner).
  */
-export async function runEpisode({level, seed, agent, mode = 'effects', choose, keepTrace = false}) {
+export async function runEpisode({level, seed, agent, mode = 'effects', choose, keepTrace = false, moves: moveBudget, goal: blueGoal}) {
   const game = new Game(level);
   game.seed = seed;
   game.rng = seed;
+  if (moveBudget != null) game.moves = moveBudget;
+  if (blueGoal != null) game.goal = blueGoal;
+  const goal = game.goal, moves = game.moves;
   const initialBoard = structuredClone(game.board);
   const decisions = [];
   const started = performance.now();
@@ -31,7 +35,6 @@ export async function runEpisode({level, seed, agent, mode = 'effects', choose, 
     }
   }
 
-  const {goal, moves} = LEVELS[level];
   const sum = key => decisions.reduce((s, d) => s + (d.usage?.[key] || 0), 0);
   return {
     level: level + 1, level_version: 1, agent, mode, seed,
@@ -48,9 +51,9 @@ export async function runEpisode({level, seed, agent, mode = 'effects', choose, 
 }
 
 /** Convenience wrapper for the free local agents (random, greedy, mc). */
-export function runLocalEpisode({level, seed, agent, mode, mcRollouts, keepTrace}) {
+export function runLocalEpisode({level, seed, agent, mode, mcRollouts, keepTrace, moves, goal}) {
   const policy = makePolicy(agent, seed, {rollouts: mcRollouts});
-  return runEpisode({level, seed, agent, mode, choose: policy, keepTrace});
+  return runEpisode({level, seed, agent, mode, choose: policy, keepTrace, moves, goal});
 }
 
 export function wilson(wins, n, z = 1.96) {
