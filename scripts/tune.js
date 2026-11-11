@@ -55,8 +55,8 @@ function parseArgs() {
     workers: Number(args.workers || Math.max(1, availableParallelism() - 1)),
     out: args.out ? resolve(String(args.out)) : null,
   };
-  config.min = Number(args.min || PARAMS[config.param]?.min);
-  config.max = Number(args.max || PARAMS[config.param]?.max);
+  config.min = Number(args.min ?? PARAMS[config.param]?.min);
+  config.max = Number(args.max ?? PARAMS[config.param]?.max);
 
   if (!config.levels.every(l => LEVELS[l])) throw new Error('Invalid --levels');
   if (!['random', 'greedy', 'mc'].includes(config.agent)) throw new Error('--agent must be random, greedy or mc');
@@ -130,5 +130,11 @@ async function main() {
   }
 }
 
-if (isMainThread) await main();
-else parentPort.on('message', async job => parentPort.postMessage(await runLocalEpisode(job)));
+if (isMainThread) {
+  await main().catch(e => {
+    console.error(`Error: ${e.message}`);
+    process.exit(1);
+  });
+} else {
+  parentPort.on('message', async job => parentPort.postMessage(await runLocalEpisode(job)));
+}
