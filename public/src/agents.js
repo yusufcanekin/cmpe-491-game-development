@@ -1,25 +1,112 @@
-import {LEVELS} from './engine.js';
-export const PROMPT_VERSION='match3-choice-v1';
-export const TILE_NAMES=['blue','coral','yellow','green','purple'];
-export function observe(game,mode='effects') {
- if(!['raw','effects'].includes(mode))throw new Error('Unknown observation mode');
- return {
-  rules:'7x7 match-3. Coordinates are 1-based [row,column], top to bottom and left to right. Swap two orthogonally adjacent tiles. Horizontal/vertical runs of at least 3 clear simultaneously; intersections count once. Surviving tiles fall within their columns and empty top cells get independent uniform draws from five colors. Cascades repeat until stable. Each legal swap costs one move. All blue clears count. Win when the blue goal is met after the full cascade, including the last move. No legal swaps means the game ends. Future draws are unknown.',
-  board:game.board.map(row=>row.map(v=>TILE_NAMES[v])),
-  objective:{color:'blue',remaining:Math.max(0,LEVELS[game.level].goal-game.collected)},
-  moves_remaining:game.moves,
-  candidates:game.actions().map(a=>({id:a.id,swap:[[Math.floor(a.a/7)+1,a.a%7+1],[Math.floor(a.b/7)+1,a.b%7+1]],...(mode==='effects'?{immediate:{blue_cleared:a.target,total_cleared:a.total}}:{})})),
-  observation_mode:mode
- };
+import {Game, SIZE} from './engine.js';
+
+export const PROMPT_VERSION = 'match3-choice-v1';
+export const TILE_NAMES = ['blue', 'coral', 'yellow', 'green', 'purple'];
+
+const RULES = '7x7 match-3. Coordinates are 1-based [row,column], top to bottom and left to right. Swap two orthogonally adjacent tiles. Horizontal/vertical runs of at least 3 clear simultaneously; intersections count once. Surviving tiles fall within their columns and empty top cells get independent uniform draws from five colors. Cascades repeat until stable. Each legal swap costs one move. All blue clears count. Win when the blue goal is met after the full cascade, including the last move. No legal swaps means the game ends. Future draws are unknown.';
+
+const toCoord = i => [Math.floor(i / SIZE) + 1, i % SIZE + 1];
+const toIndex = ([r, c]) => (r - 1) * SIZE + (c - 1);
+
+/**
+ * Provider-neutral view of the game. Never includes the seed or future refills.
+ * `raw` lists legal swaps only; `effects` adds each swap's first-clear counts.
+ */
+export function observe(game, mode = 'effects') {
+  if (!['raw', 'effects'].includes(mode)) throw new Error('Unknown observation mode');
+  return {
+    rules: RULES,
+    board: game.board.map(row => row.map(v => TILE_NAMES[v])),
+    objective: {color: 'blue', remaining: Math.max(0, game.goal - game.collected)},
+    moves_remaining: game.moves,
+    candidates: game.actions().map(a => ({
+      id: a.id,
+      swap: [toCoord(a.a), toCoord(a.b)],
+      ...(mode === 'effects' ? {immediate: {blue_cleared: a.target, total_cleared: a.total}} : {}),
+    })),
+    observation_mode: mode,
+  };
 }
-export function greedyChoice(observation){
- // A raw-input heuristic computes its own first-clear counts, without any refill simulation.
- const scored=observation.candidates.map(c=>{
-  if(c.immediate)return {id:c.id,...c.immediate};
-  const b=observation.board.map(r=>r.slice());const [[r,c1],[s,d]]=c.swap.map(([r,c])=>[r-1,c-1]);
-  [b[r][c1],b[s][d]]=[b[s][d],b[r][c1]];
-  const cells=new Set();for(let y=0;y<7;y++)for(let x=0;x<7;x++)for(const [dy,dx] of [[1,0],[0,1]]){let run=[];for(let yy=y,xx=x;yy<7&&xx<7&&b[yy][xx]===b[y][x];yy+=dy,xx+=dx)run.push(yy*7+xx);if(run.length>=3)run.forEach(i=>cells.add(i));}
-  return {id:c.id,blue_cleared:[...cells].filter(i=>b[Math.floor(i/7)][i%7]==='blue').length,total_cleared:cells.size};
- });
- return scored.sort((a,b)=>b.blue_cleared-a.blue_cleared||b.total_cleared-a.total_cleared)[0]?.id;
+
+/** Rebuild a simulation game from an observation, so policies only see what the observation shows. */
+function gameFromObservation(observation, rng = 0) {
+  return Game.fromState({
+    board: observation.board.map(row => row.map(name => TILE_NAMES.indexOf(name))),
+    moves: observation.moves_remaining,
+    goal: observation.objective.remaining,
+    rng,
+  });
+}
+
+/** Most blue tiles in the first clear, then most tiles overall. Candidate order breaks ties. */
+export function greedyChoice(observation) {
+  const sim = gameFromObservation(observation);
+  const effects = new Map(sim.actions().map(a => [a.id, a]));
+  const scored = observation.candidates.map(c => {
+    const e = c.immediate ?? {blue_cleared: effects.get(c.id).target, total_cleared: effects.get(c.id).total};
+    return {id: c.id, blue: e.blue_cleared, total: e.total_cleared};
+  });
+  scored.sort((a, b) => b.blue - a.blue || b.total - a.total);
+  return scored[0]?.id;
+}
+
+/** Seeded uniform policy (LCG). Kept identical to the original baseline. */
+export function randomPolicy(seed) {
+  let state = (seed ^ 0xa5a5a5a5) >>> 0;
+  return observation => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return observation.candidates[Math.floor(state / 4294967296 * observation.candidates.length)].id;
+  };
+}
+
+/**
+ * Monte Carlo policy. For each candidate swap it plays `rollouts` simulated games to the end,
+ * sampling refills from its own RNG (the real seed is never seen) and continuing with greedy moves.
+ * All candidates share the same sampled refill streams (common random numbers) to reduce noise.
+ * Picks the highest simulated win rate, then the highest mean progress toward the goal.
+ */
+export function monteCarloPolicy(seed, {rollouts = 8} = {}) {
+  let state = (seed ^ 0x3c6ef372) >>> 0;
+  const nextSeed = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0);
+
+  return observation => {
+    const {candidates} = observation;
+    if (candidates.length === 1) return candidates[0].id;
+    const goal = observation.objective.remaining;
+    const streams = Array.from({length: rollouts}, nextSeed);
+
+    let best = null;
+    for (const candidate of candidates) {
+      const [a, b] = candidate.swap.map(toIndex);
+      let wins = 0, progress = 0;
+      for (const stream of streams) {
+        const sim = gameFromObservation(observation, stream);
+        sim.apply(a, b);
+        while (sim.collected < goal && sim.moves > 0) {
+          const next = sim.greedy();
+          if (!next) break;
+          sim.apply(next.a, next.b);
+        }
+        if (sim.collected >= goal) wins++;
+        progress += Math.min(sim.collected, goal) / goal;
+      }
+      const score = {id: candidate.id, winRate: wins / rollouts, progress: progress / rollouts};
+      if (!best || score.winRate > best.winRate || (score.winRate === best.winRate && score.progress > best.progress)) best = score;
+    }
+    return best.id;
+  };
+}
+
+export const AGENTS = {
+  random: {label: 'Random', describe: 'Geçerli hamlelerden rastgele birini seçer.'},
+  greedy: {label: 'Greedy', describe: 'Anında en çok maviyi patlatan hamleyi seçer.'},
+  mc: {label: 'Monte Carlo', describe: 'Her hamleyi geleceği örnekleyerek simüle eder, kazanma oranı en yüksek olanı seçer.'},
+};
+
+/** Build a local (free, deterministic per seed) policy: observation -> action id. */
+export function makePolicy(agent, seed, options = {}) {
+  if (agent === 'random') return randomPolicy(seed);
+  if (agent === 'greedy' || agent === 'mock') return greedyChoice;
+  if (agent === 'mc') return monteCarloPolicy(seed, options);
+  throw new Error(`Unknown local agent: ${agent}`);
 }
