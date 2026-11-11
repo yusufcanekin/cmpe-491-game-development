@@ -20,6 +20,7 @@
     <nav class="tabs" role="tablist">
       <button role="tab" id="tab-play" aria-controls="view-play" aria-selected="true">Oyna</button>
       <button role="tab" id="tab-sim" aria-controls="view-sim" aria-selected="false">Simülasyon</button>
+      <button role="tab" id="tab-replay" aria-controls="view-replay" aria-selected="false">Tekrar izle</button>
     </nav>
     <span class="status-pill" id="jev-status">Jev · kontrol ediliyor</span>
   </header>
@@ -139,6 +140,49 @@
       <div id="chart"></div>
       <div class="table-wrap"><table id="summary-table"></table></div>
       <p class="hint-text footnote">Tamamlama oranı ajan tabanlı bir zorluk tahminidir, insan zorluğu değildir. Çubuklardaki çizgiler Wilson %95 güven aralığıdır.</p>
+    </section>
+  </main>
+
+  <!-- ─────────────── Tekrar izle ─────────────── -->
+  <main id="view-replay" class="view replay" role="tabpanel" aria-labelledby="tab-replay" hidden>
+    <section class="card replay-config">
+      <h3>Kayıtlı oyun</h3>
+      <label>Benchmark
+        <select id="replay-run" aria-label="Benchmark klasörü"></select>
+      </label>
+      <span class="field-label">Seviye</span>
+      <div class="segmented" id="replay-levels"></div>
+      <label>Ajan A
+        <select id="replay-agent-a"></select>
+      </label>
+      <label>Ajan B
+        <select id="replay-agent-b"></select>
+      </label>
+      <label>Seed
+        <select id="replay-seed"></select>
+      </label>
+      <p class="hint-text" id="replay-meta"></p>
+      <button class="btn ghost" id="replay-diverge" hidden>Ayrışma anına git</button>
+      <p class="hint-text">Klavye: ← → adım, boşluk oynat/duraklat.</p>
+    </section>
+
+    <section class="replay-stage">
+      <div class="card transport">
+        <button class="btn" id="replay-first" aria-label="Başa dön">⏮</button>
+        <button class="btn" id="replay-prev" aria-label="Önceki hamle">◀</button>
+        <button class="btn primary" id="replay-play">Oynat</button>
+        <button class="btn" id="replay-next" aria-label="Sonraki hamle">▶</button>
+        <button class="btn" id="replay-last" aria-label="Sona git">⏭</button>
+        <input type="range" id="replay-slider" min="0" max="0" value="0" aria-label="Hamle">
+        <span id="replay-turn" class="mono">0 / 0</span>
+        <select id="replay-speed" aria-label="Hız">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </div>
+      <div class="replay-boards" id="replay-boards"></div>
     </section>
   </main>
 

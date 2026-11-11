@@ -4,10 +4,11 @@ A playable match-3 experiment for CMPE 491, with uniform random, objective-aware
 
 ## Play
 
-Run `npm start` and open http://127.0.0.1:4911. The UI has two tabs:
+Run `npm start` and open http://127.0.0.1:4911. The UI has three tabs:
 
 - **Oyna**: click neighboring tiles to swap and collect blue tiles before moves run out. Pick an agent (Greedy, Monte Carlo, Jev) to play one move or autoplay until the game ends; every move is listed in the move log. Hints and trace download are included.
 - **Simülasyon**: choose levels, agents, trials and MC rollouts, then run a batch in background Web Workers. Results show completion rates with Wilson 95% intervals as a chart and a table, exportable as CSV. Saved benchmark folders under `results/` can be opened from the same viewer. Jev is not run from this tab because it is billed; use the CLI.
+- **Tekrar izle**: replay any saved benchmark episode from `results/*/runs.jsonl`, optionally two agents side by side on the same level and seed. Play/pause, step (← →, space), scrub and change speed. The seed list shows each agent's outcome, the side panel reports the first turn where the two games diverged, and Jev turns show the chosen move's probability, confidence and top alternatives. No API calls are made.
 
 Reload after editing source.
 
@@ -51,6 +52,8 @@ Only swaps that create a match consume a move. Matches clear simultaneously; int
 - `public/src/simulate.js`: shared episode runner and summary statistics (CLI and browser).
 - `public/src/app.js`, `play.js`, `sim.js`, `chart.js`, `sim-worker.js`: UI (tabs, game view and animation, simulation view, chart/table, background worker).
 - `server/jev.js`: request builder and validated Jev adapter.
+- `public/src/replay.js`, `replay-model.js`: replay viewer and its DOM-free helpers.
+- `server/replays.js`: reads saved traces for `/api/replays` (episode list) and `/api/replay` (one episode).
 - `scripts/evaluate.js`: headless corpus evaluation.
 - `scripts/serve.js`: local static server and same-origin Jev endpoint.
 
