@@ -218,3 +218,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local secrets (keep only the credential-free template)
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Interrupted-run checkpoints and temporary benchmark checks
+results/**/progress.jsonl
+results/runner-check/
+node_modules/

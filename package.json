@@ -1,0 +1,11 @@
+{
+  "name": "orchard-match",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test",
+    "evaluate": "node scripts/evaluate.js",
+    "jev:smoke": "node scripts/jev-smoke.js"
+  }
+}
