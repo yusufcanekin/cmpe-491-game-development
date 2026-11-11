@@ -15,11 +15,11 @@ test('loadRun keeps traced episodes only and rejects unsafe run ids', async () =
     const traced = {level: 1, agent: 'greedy', seed: 1001, status: 'won', initial_board: [[0]], trace: {turns: []}};
     const untraced = {level: 1, agent: 'random', seed: 1001, status: 'lost'};
     await writeFile(join(dir, 'run-a', 'runs.jsonl'), `${JSON.stringify(traced)}\n${JSON.stringify(untraced)}\n`);
-    const episodes = await loadRun(dir, 'run-a');
-    assert.equal(episodes.length, 1);
-    assert.deepEqual(findEpisode(episodes, {level: 1, agent: 'greedy', seed: 1001}), traced);
-    assert.equal(findEpisode(episodes, {level: 1, agent: 'greedy', seed: 9999}), null);
-    assert.ok(!('trace' in episodeIndex(episodes)[0]));
+    const run = await loadRun(dir, 'run-a');
+    assert.deepEqual(episodeIndex(run), [{level: 1, agent: 'greedy', mode: undefined, seed: 1001, status: 'won', goal: undefined, collected: undefined, moves_used: undefined, move_budget: undefined}]);
+    assert.deepEqual(findEpisode(run, {level: 1, agent: 'greedy', seed: 1001}), traced);
+    assert.equal(findEpisode(run, {level: 1, agent: 'random', seed: 1001}), null);
+    assert.equal(findEpisode(run, {level: 1, agent: 'greedy', seed: 9999}), null);
     for (const id of ['..', '../run-a', 'run-a/../run-a', '.hidden', '', null]) {
       await assert.rejects(loadRun(dir, id), /Invalid run id/);
     }
@@ -30,7 +30,8 @@ test('loadRun keeps traced episodes only and rejects unsafe run ids', async () =
 });
 
 test('stateAt walks a saved episode from the initial board to the final result', async () => {
-  const [episode] = await loadRun(RESULTS, 'jev-raw-v1');
+  const run = await loadRun(RESULTS, 'jev-raw-v1');
+  const episode = findEpisode(run, run.index[0]);
   const total = episode.trace.turns.length;
   assert.deepEqual(stateAt(episode, 0), {
     n: 0, total, finished: total === 0, board: episode.initial_board, moves: episode.move_budget,
@@ -45,7 +46,8 @@ test('stateAt walks a saved episode from the initial board to the final result',
 });
 
 test('boards of two agents on the same seed match until their first different swap', async () => {
-  const episodes = await loadRun(RESULTS, 'jev-raw-v1');
+  const run = await loadRun(RESULTS, 'jev-raw-v1');
+  const episodes = run.index.map(row => findEpisode(run, row));
   let pairs = 0;
   for (const a of episodes) for (const b of episodes) {
     if (a.agent >= b.agent || a.level !== b.level || a.seed !== b.seed) continue;

@@ -93,14 +93,14 @@ async function listResults() {
 /** GET /api/replays?run=<id> lists episodes; GET /api/replay?run=<id>&level=&agent=&seed= returns one full trace. */
 async function handleReplays(res, url, single) {
   const params = url.searchParams;
-  let episodes;
+  let run;
   try {
-    episodes = await loadRun(RESULTS_DIR, params.get('run'));
+    run = await loadRun(RESULTS_DIR, params.get('run'));
   } catch {
     return sendJson(res, 404, {error: 'Kayıtlı benchmark bulunamadı'});
   }
-  if (!single) return sendJson(res, 200, episodeIndex(episodes));
-  const episode = findEpisode(episodes, {level: Number(params.get('level')), agent: params.get('agent'), seed: Number(params.get('seed'))});
+  if (!single) return sendJson(res, 200, episodeIndex(run));
+  const episode = findEpisode(run, {level: Number(params.get('level')), agent: params.get('agent'), seed: Number(params.get('seed'))});
   return episode ? sendJson(res, 200, episode) : sendJson(res, 404, {error: 'Bu seçim için kayıtlı oyun yok'});
 }
 
