@@ -65,10 +65,10 @@ Only swaps that create a match consume a move. Matches clear simultaneously; int
 - `public/src/simulate.js`: shared episode runner and summary statistics (CLI and browser).
 - `public/src/app.js`, `play.js`, `sim.js`, `chart.js`, `sim-worker.js`: UI (tabs, game view and animation, simulation view, chart/table, background worker).
 - `server/jev.js`: request builder and validated Jev adapter.
-- `public/src/tuning.js`: parameter search used by the tuner.
-- `scripts/tune.js`: difficulty tuner (parallel worker threads).
 - `scripts/evaluate.js`: headless corpus evaluation.
 - `scripts/serve.js`: local static server and same-origin Jev endpoint.
+- `public/src/tuning.js`: parameter search used by the tuner.
+- `scripts/tune.js`: difficulty tuner (parallel worker threads).
 
 Remote Google Fonts are optional; system fallbacks work offline.
 
