@@ -5,6 +5,7 @@ import {resolve, extname, join} from 'node:path';
 import {Game, LEVELS, SIZE, COLORS} from '../public/src/engine.js';
 import {observe} from '../public/src/agents.js';
 import {chooseJev} from '../server/jev.js';
+import {loadRun, episodeIndex, findEpisode} from '../server/replays.js';
 
 try { process.loadEnvFile('.env'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
 
@@ -89,6 +90,20 @@ async function listResults() {
   return runs.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/** GET /api/replays?run=<id> lists episodes; GET /api/replay?run=<id>&level=&agent=&seed= returns one full trace. */
+async function handleReplays(res, url, single) {
+  const params = url.searchParams;
+  let run;
+  try {
+    run = await loadRun(RESULTS_DIR, params.get('run'));
+  } catch {
+    return sendJson(res, 404, {error: 'Kayıtlı benchmark bulunamadı'});
+  }
+  if (!single) return sendJson(res, 200, episodeIndex(run));
+  const episode = findEpisode(run, {level: Number(params.get('level')), agent: params.get('agent'), seed: Number(params.get('seed'))});
+  return episode ? sendJson(res, 200, episode) : sendJson(res, 404, {error: 'Bu seçim için kayıtlı oyun yok'});
+}
+
 async function serveStatic(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
   try {
@@ -110,6 +125,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {jev: Boolean(process.env.JEV_API_KEY), model: process.env.JEV_MODEL || 'jev-latest', calls: jevCalls, callLimit: CALL_LIMIT});
   }
   if (req.method === 'GET' && url.pathname === '/api/results') return sendJson(res, 200, await listResults());
+  if (req.method === 'GET' && url.pathname === '/api/replays') return handleReplays(res, url, false);
+  if (req.method === 'GET' && url.pathname === '/api/replay') return handleReplays(res, url, true);
   return serveStatic(req, res, url);
 });
 

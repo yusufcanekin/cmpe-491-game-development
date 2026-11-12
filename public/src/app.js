@@ -1,16 +1,19 @@
 import {initPlay, setJevAvailable} from './play.js';
 import {initSim, refreshSavedRuns} from './sim.js';
+import {initReplay, refreshReplayRuns} from './replay.js';
 
 const $ = s => document.querySelector(s);
+const TABS = ['play', 'sim', 'replay'];
 
 function selectTab(name) {
-  for (const tab of ['play', 'sim']) {
+  for (const tab of TABS) {
     const active = tab === name;
     $(`#tab-${tab}`).setAttribute('aria-selected', active);
     $(`#view-${tab}`).hidden = !active;
   }
   if (name === 'sim') refreshSavedRuns();
-  history.replaceState(null, '', name === 'sim' ? '#sim' : '#');
+  if (name === 'replay') refreshReplayRuns();
+  history.replaceState(null, '', name === 'play' ? '#' : `#${name}`);
 }
 
 async function loadStatus() {
@@ -28,7 +31,7 @@ async function loadStatus() {
 
 initPlay();
 initSim();
-$('#tab-play').onclick = () => selectTab('play');
-$('#tab-sim').onclick = () => selectTab('sim');
-selectTab(location.hash === '#sim' ? 'sim' : 'play');
+initReplay();
+for (const tab of TABS) $(`#tab-${tab}`).onclick = () => selectTab(tab);
+selectTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'play');
 loadStatus();
