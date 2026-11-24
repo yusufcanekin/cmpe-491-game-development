@@ -13,6 +13,18 @@ LEVELS = [
     {"name": "İlk hasat", "goal": 24, "moves": 20, "seed": 491},
     {"name": "Mavi mevsim", "goal": 36, "moves": 22, "seed": 1247},
     {"name": "Sonbahar", "goal": 45, "moves": 23, "seed": 8712},
+    {"name": "Çiy damlası", "goal": 20, "moves": 18, "seed": 3301},
+    {"name": "Nehir kıyısı", "goal": 26, "moves": 26, "seed": 5519},
+    {"name": "Göl başı", "goal": 30, "moves": 28, "seed": 7043},
+    {"name": "Yağmur sonrası", "goal": 34, "moves": 27, "seed": 9157},
+    {"name": "Mavi tarla", "goal": 28, "moves": 22, "seed": 11273},
+    {"name": "Sis vadisi", "goal": 38, "moves": 33, "seed": 13469},
+    {"name": "Gece yarısı", "goal": 32, "moves": 20, "seed": 15601},
+    {"name": "Buzul", "goal": 42, "moves": 25, "seed": 17837},
+    {"name": "Dolu fırtınası", "goal": 40, "moves": 30, "seed": 19991},
+    {"name": "Derin su", "goal": 46, "moves": 28, "seed": 22123},
+    {"name": "Okyanus", "goal": 50, "moves": 26, "seed": 24359},
+    {"name": "Son hasat", "goal": 48, "moves": 28, "seed": 26591},
 ]
 
 # Fixed row-major ordering of all 84 orthogonal swap pairs on a 7x7 grid.
