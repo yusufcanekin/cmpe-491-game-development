@@ -32,6 +32,8 @@ npm run evaluate -- --agents=mc --levels=2,3 --trials=10
 npm run difficulty -- --runs=results/ppo-raw-v1,results/jev-raw-v1
 ```
 
+Free agents (`random`, `greedy`, `mock`, `mc`, `ppo`) run in parallel worker threads; set the count with `--workers` (default CPU count − 1). Each episode depends only on its level, agent and seed, so results are identical to a sequential run; `runs.jsonl` keeps the canonical level → agent → seed order, while `progress.jsonl` and the console follow completion order. Jev episodes always run one at a time.
+
 The evaluator uses the same fixed initial fixture per level and a shared list of refill seeds (1001 onward) for every policy. Random actions use a separate policy RNG. Greedy maximizes immediate blue clears, then total immediate clears; in raw mode it computes those effects itself from the board. Mock uses greedy through the decision interface and never calls a provider. Different policies consume refill draws differently, so shared seeds do not mean synchronized future boards.
 
 Explicitly enable and bound paid work:

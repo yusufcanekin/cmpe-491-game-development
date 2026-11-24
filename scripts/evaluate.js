@@ -1,10 +1,12 @@
-// Headless corpus evaluation. Free agents: random, greedy, mock, mc. Paid agent: jev (requires --live --max-calls).
+// Headless corpus evaluation. Free agents: random, greedy, mock, mc, ppo. Paid agent: jev (requires --live --max-calls).
+// Free agents run in parallel worker threads (--workers); Jev episodes run one at a time on the main thread.
 import {mkdir, writeFile, appendFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {LEVELS} from '../public/src/engine.js';
-import {makePolicy, PROMPT_VERSION} from '../public/src/agents.js';
+import {PROMPT_VERSION} from '../public/src/agents.js';
 import {runEpisode, seedList, summarize} from '../public/src/simulate.js';
 import {chooseJev} from '../server/jev.js';
+import {createPool, defaultWorkers} from './episode-pool.js';
 
 try { process.loadEnvFile('.env'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
 
@@ -20,6 +22,7 @@ const mode = String(args.mode || 'effects');
 const maxCalls = Number(args['max-calls'] || 0);
 const mcRollouts = Number(args.rollouts || 8);
 const levels = args.levels ? String(args.levels).split(',').map(n => Number(n) - 1) : LEVELS.map((_, i) => i);
+const workers = Number(args.workers || defaultWorkers());
 
 const KNOWN = ['random', 'greedy', 'mock', 'mc', 'ppo', 'jev'];
 if (!agents.every(a => KNOWN.includes(a))) throw new Error(`Unknown agent. Use: ${KNOWN.join(',')}`);
@@ -27,6 +30,7 @@ if (!Number.isInteger(trials) || trials < 1 || trials > 10000) throw new Error('
 if (!['raw', 'effects'].includes(mode)) throw new Error('Invalid --mode');
 if (!Number.isInteger(mcRollouts) || mcRollouts < 1) throw new Error('Invalid --rollouts');
 if (!levels.every(l => LEVELS[l])) throw new Error('Invalid --levels');
+if (!Number.isInteger(workers) || workers < 1) throw new Error('Invalid --workers');
 if (agents.includes('jev') && (!args.live || !Number.isInteger(maxCalls) || maxCalls < 1)) {
   throw new Error('Jev requires --live --max-calls=<explicit limit>');
 }
@@ -46,16 +50,45 @@ async function jevChoose(observation) {
   return chooseJev(observation);
 }
 
-const results = [];
-for (const level of levels) for (const agent of agents) for (const seed of seeds) {
-  if (agent === 'jev' && liveStopped) continue;
-  const choose = agent === 'jev' ? jevChoose : makePolicy(agent, seed, {rollouts: mcRollouts});
-  const result = await runEpisode({level, seed, agent, mode, choose, keepTrace: true});
-  results.push(result);
-  await appendFile(resolve(output, 'progress.jsonl'), JSON.stringify(result) + '\n');
-  console.log(`${agent} level=${level + 1} seed=${seed} status=${result.status} blue=${result.collected}/${result.goal} moves=${result.moves_used} calls=${liveCalls}`);
-  if (agent === 'jev' && result.error) liveStopped = true;
+// Every (level, agent, seed) episode, in the canonical order used for runs.jsonl.
+const jobs = [];
+for (const level of levels) for (const agent of agents) for (const seed of seeds) jobs.push({level, agent, seed});
+const slots = new Array(jobs.length);
+
+// progress.jsonl and the console follow completion order; writes are chained so lines never interleave.
+let progressWrites = Promise.resolve();
+function record(index, result) {
+  slots[index] = result;
+  progressWrites = progressWrites.then(() => appendFile(resolve(output, 'progress.jsonl'), JSON.stringify(result) + '\n'));
+  console.log(`${result.agent} level=${result.level} seed=${result.seed} status=${result.status} blue=${result.collected}/${result.goal} moves=${result.moves_used} calls=${liveCalls}`);
 }
+
+async function runLocal() {
+  const local = jobs.map((job, i) => ({job, i})).filter(({job}) => job.agent !== 'jev');
+  if (!local.length) return;
+  const pool = createPool(Math.min(workers, local.length));
+  try {
+    await pool.run(
+      local.map(({job}) => ({...job, mode, mcRollouts, keepTrace: true})),
+      (result, k) => record(local[k].i, result),
+    );
+  } finally {
+    await pool.close();
+  }
+}
+
+async function runJev() {
+  for (const [i, {level, agent, seed}] of jobs.entries()) {
+    if (agent !== 'jev' || liveStopped) continue;
+    const result = await runEpisode({level, seed, agent, mode, choose: jevChoose, keepTrace: true});
+    record(i, result);
+    if (result.error) liveStopped = true;
+  }
+}
+
+await Promise.all([runLocal(), runJev()]);
+await progressWrites;
+const results = slots.filter(Boolean);
 
 const summaries = summarize(results);
 const columns = Object.keys(summaries[0]);
