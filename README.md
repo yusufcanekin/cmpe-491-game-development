@@ -32,6 +32,8 @@ npm run evaluate -- --agents=mc --levels=2,3 --trials=10
 npm run difficulty -- --runs=results/ppo-raw-v1,results/jev-raw-v1
 ```
 
+Free agents (`random`, `greedy`, `mock`, `mc`, `ppo`) run in parallel worker threads; set the count with `--workers` (default CPU count − 1). Each episode depends only on its level, agent and seed, so results are identical to a sequential run; `runs.jsonl` keeps the canonical level → agent → seed order, while `progress.jsonl` and the console follow completion order. Jev episodes always run one at a time.
+
 The evaluator uses the same fixed initial fixture per level and a shared list of refill seeds (1001 onward) for every policy. Random actions use a separate policy RNG. Greedy maximizes immediate blue clears, then total immediate clears; in raw mode it computes those effects itself from the board. Mock uses greedy through the decision interface and never calls a provider. Different policies consume refill draws differently, so shared seeds do not mean synchronized future boards.
 
 Explicitly enable and bound paid work:
@@ -122,6 +124,34 @@ npm test
 ```
 
 Use `--export-only` to re-export `public/src/ppo-model.js` from an existing `python/ppo_match3.zip` without retraining.
+
+## 15-level corpus (`results/corpus-v1`, 50 trials/level, raw mode)
+
+Levels 4–15 were appended to `LEVELS` (levels 1–3 and earlier results are unchanged). Each new level has its own fixture seed and blue goal; its move budget was set with `npm run tune -- --levels=<n> --agent=greedy --trials=200 --min=8 --max=40 --target=<t>`, with targets from 90% (level 4) down to 10% (level 15), so the corpus spans easy to hard for greedy. Because the levels were calibrated with greedy, greedy's spread across them is by construction and is not evidence that greedy predicts difficulty. PPO was not trained on levels 4–15, and level 9's 33-move budget is above PPO's 14–27 training range.
+
+| Level | Goal / moves | `random` | `greedy` | `ppo` | `mc` (8 rollouts) |
+|---|---|---|---|---|---|
+| 1 *İlk hasat* | 24 / 20 | 32% | 82% | 76% | 94% |
+| 2 *Mavi mevsim* | 36 / 22 | 12% | 42% | 48% | 86% |
+| 3 *Sonbahar* | 45 / 23 | 4% | 6% | 12% | 54% |
+| 4 *Çiy damlası* | 20 / 18 | 68% | 86% | 76% | 96% |
+| 5 *Nehir kıyısı* | 26 / 26 | 44% | 92% | 68% | 92% |
+| 6 *Göl başı* | 30 / 28 | 82% | 78% | 88% | 98% |
+| 7 *Yağmur sonrası* | 34 / 27 | 48% | 70% | 66% | 94% |
+| 8 *Mavi tarla* | 28 / 22 | 48% | 62% | 84% | 92% |
+| 9 *Sis vadisi* | 38 / 33 | 38% | 44% | 54% | 96% |
+| 10 *Gece yarısı* | 32 / 20 | 28% | 54% | 22% | 84% |
+| 11 *Buzul* | 42 / 25 | 12% | 44% | 40% | 82% |
+| 12 *Dolu fırtınası* | 40 / 30 | 22% | 30% | 30% | 80% |
+| 13 *Derin su* | 46 / 28 | 8% | 14% | 12% | 66% |
+| 14 *Okyanus* | 50 / 26 | 4% | 14% | 6% | 68% |
+| 15 *Son hasat* | 48 / 28 | 0% | 18% | 4% | 42% |
+
+Only `summary.csv` and `config.json` are committed: the full `runs.jsonl` is about 260 MB, above GitHub's file limit. Every episode is deterministic, so it can be regenerated exactly (about 5 minutes on 8 cores):
+
+```
+npm run evaluate -- --agents=random,greedy,mc,ppo --trials=50 --mode=raw --rollouts=8 --out=results/corpus-v1
+```
 
 ## Next steps for continuing experiments
 

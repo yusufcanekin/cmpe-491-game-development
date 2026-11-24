@@ -2,43 +2,16 @@
 // is closest to a target, then re-check that value on held-out seeds. Free agents only; no API calls.
 //
 //   npm run tune -- --levels=2 --agent=mc --target=0.5 --param=moves --trials=100
-import {Worker, isMainThread, parentPort} from 'node:worker_threads';
-import {availableParallelism} from 'node:os';
 import {writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {LEVELS} from '../public/src/engine.js';
-import {runLocalEpisode, seedList, summarize, FIRST_SEED} from '../public/src/simulate.js';
+import {seedList, summarize, FIRST_SEED} from '../public/src/simulate.js';
+import {createPool, defaultWorkers} from './episode-pool.js';
 import {PARAMS, tune} from '../public/src/tuning.js';
 
 const HELD_OUT_FIRST_SEED = 50001;
 const pct = v => v == null ? '—' : `${(v * 100).toFixed(0)}%`;
 const ci = row => `${pct(Math.max(0, row.ci95_low))}–${pct(Math.min(1, row.ci95_high))}`;
-
-/** Fixed-size pool of episode workers. `run(jobs)` resolves with results in job order. */
-function createPool(size) {
-  const workers = Array.from({length: size}, () => {
-    const worker = new Worker(new URL(import.meta.url));
-    worker.on('error', e => { console.error(e); process.exit(1); });
-    return worker;
-  });
-  return {
-    async run(jobs) {
-      const results = new Array(jobs.length);
-      let next = 0;
-      await Promise.all(workers.map(worker => new Promise(done => {
-        const feed = () => {
-          if (next >= jobs.length) return done();
-          const i = next++;
-          worker.once('message', result => { results[i] = result; feed(); });
-          worker.postMessage(jobs[i]);
-        };
-        feed();
-      })));
-      return results;
-    },
-    close: () => Promise.all(workers.map(w => w.terminate())),
-  };
-}
 
 function parseArgs() {
   const args = Object.fromEntries(process.argv.slice(2).map(arg => {
@@ -52,7 +25,7 @@ function parseArgs() {
     target: Number(args.target ?? 0.5),
     trials: Number(args.trials || 100),
     rollouts: Number(args.rollouts || 8),
-    workers: Number(args.workers || Math.max(1, availableParallelism() - 1)),
+    workers: Number(args.workers || defaultWorkers()),
     out: args.out ? resolve(String(args.out)) : null,
   };
   config.min = Number(args.min ?? PARAMS[config.param]?.min);
@@ -130,11 +103,7 @@ async function main() {
   }
 }
 
-if (isMainThread) {
-  await main().catch(e => {
-    console.error(`Error: ${e.message}`);
-    process.exit(1);
-  });
-} else {
-  parentPort.on('message', async job => parentPort.postMessage(await runLocalEpisode(job)));
-}
+await main().catch(e => {
+  console.error(`Error: ${e.message}`);
+  process.exit(1);
+});

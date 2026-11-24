@@ -7,7 +7,9 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const coord = i => `${Math.floor(i / SIZE) + 1},${i % SIZE + 1}`;
 
 const TILE_LABELS = ['mavi damla', 'mercan daire', 'sarı elmas', 'yeşil yaprak', 'mor kristal'];
-const LEVEL_TAGS = ['Başlangıç', 'Orta', 'Zor'];
+// Levels 4–15 tagged by greedy held-out completion (≥70% Kolay, 30–70% Orta, <30% Zor).
+const LEVEL_TAGS = ['Başlangıç', 'Orta', 'Zor',
+  'Kolay', 'Kolay', 'Kolay', 'Kolay', 'Orta', 'Orta', 'Orta', 'Orta', 'Orta', 'Zor', 'Zor', 'Zor'];
 const AGENT_INFO = {
   greedy: 'Anında en çok maviyi patlatan hamleyi seçer. Ücretsiz, anlık.',
   mc: 'Her aday hamle için 8 olası geleceği simüle eder, kazanma oranı en yüksek hamleyi seçer.',
