@@ -59,7 +59,7 @@ function parseArgs() {
   config.max = Number(args.max ?? PARAMS[config.param]?.max);
 
   if (!config.levels.every(l => LEVELS[l])) throw new Error('Invalid --levels');
-  if (!['random', 'greedy', 'mc'].includes(config.agent)) throw new Error('--agent must be random, greedy or mc');
+  if (!['random', 'greedy', 'mc', 'ppo'].includes(config.agent)) throw new Error('--agent must be random, greedy, mc or ppo');
   if (!PARAMS[config.param]) throw new Error('--param must be moves or goal');
   if (!(config.target > 0 && config.target < 1)) throw new Error('--target must be between 0 and 1 (e.g. 0.5)');
   if (!Number.isInteger(config.trials) || config.trials < 1 || config.trials > 10000) throw new Error('Invalid --trials');

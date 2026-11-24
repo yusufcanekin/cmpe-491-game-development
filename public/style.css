@@ -26,6 +26,7 @@
   --s-random: #2a78d6;
   --s-greedy: #eb6834;
   --s-mc: #1baf7a;
+  --s-ppo: #7c4dff;
   --s-jev: #eda100;
 
   --radius: 12px;
@@ -55,6 +56,7 @@
     --s-random: #3987e5;
     --s-greedy: #d95926;
     --s-mc: #199e70;
+    --s-ppo: #9673ff;
     --s-jev: #c98500;
     --shadow: none;
   }

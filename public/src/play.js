@@ -1,5 +1,5 @@
 import {Game, LEVELS, SIZE} from './engine.js';
-import {observe, monteCarloPolicy, TILE_NAMES} from './agents.js';
+import {observe, monteCarloPolicy, ppoChoice, TILE_NAMES} from './agents.js';
 
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -11,9 +11,10 @@ const LEVEL_TAGS = ['Başlangıç', 'Orta', 'Zor'];
 const AGENT_INFO = {
   greedy: 'Anında en çok maviyi patlatan hamleyi seçer. Ücretsiz, anlık.',
   mc: 'Her aday hamle için 8 olası geleceği simüle eder, kazanma oranı en yüksek hamleyi seçer.',
+  ppo: 'Eğitilmiş MaskablePPO sinir ağı ile ham tahtadan hamle seçer. Ücretsiz, anlık.',
   jev: 'Kararı dış modele sorar. Her hamle bir ücretli API isteğidir.',
 };
-const ACTOR_NAMES = {human: 'Sen', greedy: 'Greedy', mc: 'Monte Carlo', jev: 'Jev'};
+const ACTOR_NAMES = {human: 'Sen', greedy: 'Greedy', mc: 'Monte Carlo', ppo: 'PPO (DRL)', jev: 'Jev'};
 
 const state = {
   game: null,
@@ -218,6 +219,10 @@ async function decide(agent) {
     await wait(0); // let the "thinking" message paint before the synchronous rollouts
     const id = state.mcPolicy(observe(game, 'raw'));
     return {action: game.actions().find(a => a.id === id), decision: {provider: 'mc', rollouts: 8}};
+  }
+  if (agent === 'ppo') {
+    const id = ppoChoice(observe(game, 'raw'));
+    return {action: game.actions().find(a => a.id === id), decision: {provider: 'ppo'}};
   }
   const mode = $('#jev-mode').value;
   const response = await fetch('/api/jev', {

@@ -1,13 +1,13 @@
 # Mavi Hasat
 
-A playable match-3 experiment for CMPE 491, with uniform random, objective-aware greedy, Monte Carlo, a local mock and live Jev. Requires Node.js 22+. No dependencies to install. Human play and offline benchmarks need no key.
+A playable match-3 experiment for CMPE 491, with uniform random, objective-aware greedy, Monte Carlo, a trained MaskablePPO DRL agent, a local mock and live Jev. Requires Node.js 22+ to play and run all JS benchmarks/tests (no npm dependencies to install). Python 3.12+ is only needed if retraining the PPO model. Human play and offline benchmarks need no key.
 
 ## Play
 
 Run `npm start` and open http://127.0.0.1:4911. The UI has three tabs:
 
-- **Oyna**: click neighboring tiles to swap and collect blue tiles before moves run out. Pick an agent (Greedy, Monte Carlo, Jev) to play one move or autoplay until the game ends; every move is listed in the move log. Hints and trace download are included.
-- **Simülasyon**: choose levels, agents, trials and MC rollouts, then run a batch in background Web Workers. Results show completion rates with Wilson 95% intervals as a chart and a table, exportable as CSV. Saved benchmark folders under `results/` can be opened from the same viewer. Jev is not run from this tab because it is billed; use the CLI.
+- **Oyna**: click neighboring tiles to swap and collect blue tiles before moves run out. Pick an agent (Greedy, Monte Carlo, PPO (DRL), Jev) to play one move or autoplay until the game ends; every move is listed in the move log. Hints and trace download are included.
+- **Simülasyon**: choose levels, agents (`random`, `greedy`, `mc`, `ppo`), trials and MC rollouts, then run a batch in background Web Workers. Results show completion rates with Wilson 95% intervals as a chart and a table, exportable as CSV. Saved benchmark folders under `results/` can be opened from the same viewer. Jev is not run from this tab because it is billed; use the CLI.
 - **Tekrar izle**: replay any saved benchmark episode from `results/*/runs.jsonl`, optionally two agents side by side on the same level and seed. Play/pause, step (← →, space), scrub and change speed. The seed list shows each agent's outcome, the side panel reports the first turn where the two games diverged, and Jev turns show the chosen move's probability, confidence and top alternatives. No API calls are made.
 
 Reload after editing source.
@@ -27,7 +27,9 @@ npm test
 npm run evaluate -- --trials=20 --out=results/baseline-v1
 npm run evaluate -- --agents=random,greedy,mock --trials=5 --mode=raw
 npm run evaluate -- --agents=random,greedy,mc --trials=20 --mode=raw --rollouts=8 --out=results/mc-raw-v1
+npm run evaluate -- --agents=random,greedy,mc,ppo --trials=20 --mode=raw --rollouts=8 --out=results/ppo-raw-v1
 npm run evaluate -- --agents=mc --levels=2,3 --trials=10
+npm run difficulty -- --runs=results/ppo-raw-v1,results/jev-raw-v1
 ```
 
 The evaluator uses the same fixed initial fixture per level and a shared list of refill seeds (1001 onward) for every policy. Random actions use a separate policy RNG. Greedy maximizes immediate blue clears, then total immediate clears; in raw mode it computes those effects itself from the board. Mock uses greedy through the decision interface and never calls a provider. Different policies consume refill draws differently, so shared seeds do not mean synchronized future boards.
@@ -62,7 +64,9 @@ It binary-searches the parameter, assuming the completion rate rises with moves 
 Only swaps that create a match consume a move. Matches clear simultaneously; intersecting cells count once. Surviving tiles fall within their columns and empty top cells receive independent uniform draws from five colors. Cascades repeat until stable; all blue clears count. Victory is checked after full resolution, including on the last move. Dead boards end without reshuffling. Three version-1 fixtures are deterministically constructed from fixed fixture seeds. Restarting reproduces the initial board and refills for the same action sequence. UI JSON downloads include the trace and Jev decision metadata; mixed human/agent play should not be treated as a pure-policy evaluation.
 
 - `public/src/engine.js`: deterministic engine and fall trajectories.
-- `public/src/agents.js`: provider-neutral observations and random, greedy and Monte Carlo policies.
+- `public/src/agents.js`: provider-neutral observations and random, greedy, Monte Carlo and PPO policies.
+- `public/src/ppo-inference.js`, `ppo-model.js`: zero-dependency pure-JS forward pass and exported MaskablePPO actor weights.
+- `public/src/difficulty.js`, `scripts/predict-difficulty.js`: Kristensen & Burelli best-run efficiency and Roohi et al. population difficulty/churn predictor (`npm run difficulty`).
 - `public/src/simulate.js`: shared episode runner and summary statistics (CLI and browser).
 - `public/src/app.js`, `play.js`, `sim.js`, `chart.js`, `sim-worker.js`: UI (tabs, game view and animation, simulation view, chart/table, background worker).
 - `server/jev.js`: request builder and validated Jev adapter.
@@ -72,6 +76,7 @@ Only swaps that create a match consume a move. Matches clear simultaneously; int
 - `scripts/serve.js`: local static server and same-origin Jev endpoint.
 - `public/src/tuning.js`: parameter search used by the tuner.
 - `scripts/tune.js`: difficulty tuner (parallel worker threads).
+- `python/match3_env.py`, `verify_parity.py`, `train_ppo.py`: bit-exact Python mirror of `engine.js`, parity checker, and `MaskablePPO` trainer/exporter.
 
 Remote Google Fonts are optional; system fallbacks work offline.
 
@@ -85,3 +90,42 @@ python3 scripts/report-benchmark.py results/new-raw-run
 ```
 
 Use a new output folder; this command makes paid calls. All 180 saved traces were replayed offline and all 120 random/greedy traces matched the earlier baseline.
+
+## PPO comparator & difficulty/churn predictor
+
+To provide an RL playtester baseline without adding runtime npm dependencies, `ppo` is trained offline in Python (`sb3-contrib` `MaskablePPO`) on a bit-exact port of the JS engine (`python/match3_env.py`), then exported to `public/src/ppo-model.js` and executed in pure JS (`public/src/ppo-inference.js`).
+
+### Design details
+
+- **Engine parity**: `python/match3_env.py` replicates `Mulberry32`, 7×7 initialization, simultaneous intersecting clears, column collapses, and row-major canonical swaps (`84` orthogonal pairs: 42 horizontal + 42 vertical). `python/verify_parity.py` asserts exact board, action, and status equality against `public/src/engine.js` across full greedy games.
+- **Observation & masking**: `7×7×7` tensor with 5 one-hot tile channels, normalized `moves_remaining / 30`, and normalized `blue_remaining / 50`. Only raw board state is observed (no seed or future refills). Invalid swaps are masked at each step via `action_mask()`.
+- **Network & export**: 3× `Conv2d(32, 3×3, pad=1)` + `ReLU` → `Linear(128)` + `ReLU` → `pi[128]` → `84` logits. Weights are exported as base64 `Float32Array` layers in `public/src/ppo-model.js`. `tests/ppo.test.js` verifies that JS forward-pass logits match PyTorch within `< 1e-4`.
+- **Training distribution**: 200,000 steps (`train_ppo.py --steps=200000 --envs=8`), mixing 75% randomized initial boards (`goal ∈ [18, 51]`, `moves ∈ [14, 27]`) and 25% fixture initial boards with random refill seeds; benchmark seeds `1001–1020` are held out.
+- **Difficulty & churn prediction (`npm run difficulty`)**: `public/src/difficulty.js` extracts `best_run_efficiency` (top 10% runs, Kristensen, Valdivia & Burelli 2020) and simulates 2,000 imaginary players across levels with `skill`, `persistence`, `boredom`, and per-attempt learning (Roohi et al., CHI PLAY '20). Note: population parameters (`skillOffset = -0.8`, `meanPersistence = 4.5`, etc.) are uncalibrated prior defaults until fit against human playtest data.
+
+### Recorded PPO benchmark (`results/ppo-raw-v1`, 20 trials/level, raw mode)
+
+| Level | `random` | `greedy` | `ppo` | `mc` (8 rollouts) |
+|---|---|---|---|---|
+| 1 (*İlk hasat*) | 30% (6/20) | 95% (19/20) | 70% (14/20) | 95% (19/20) |
+| 2 (*Mavi mevsim*) | 10% (2/20) | 40% (8/20) | 45% (9/20) | 90% (18/20) |
+| 3 (*Sonbahar*) | 5% (1/20) | 5% (1/20) | 5% (1/20) | 40% (8/20) |
+
+### Retraining PPO
+
+```bash
+uv venv --python python3.12 .venv
+uv pip install --python .venv/bin/python numpy torch gymnasium sb3-contrib
+.venv/bin/python python/verify_parity.py
+.venv/bin/python python/train_ppo.py --steps=500000 --envs=8
+npm test
+```
+
+Use `--export-only` to re-export `public/src/ppo-model.js` from an existing `python/ppo_match3.zip` without retraining.
+
+## Next steps for continuing experiments
+
+1. **Strengthen & tune PPO**: On Level 1, 200k raw-board steps reached 70% while `greedy` reached 95%. Train longer (`500k–1M+` steps), tune reward shaping / CNN capacity, add an `effects`-aware variant or DRL-guided MCTS (Roohi et al. 2021), or run `npm run difficulty` on larger trial counts.
+2. **Expand the level corpus**: Three levels (`LEVELS[0..2]`) are not enough for statistically meaningful rank correlations (`Spearman ρ` / `Pearson r`), and 20 trials yield wide Wilson intervals. Define a broader corpus of 10–15+ levels spanning easy→hard regimes (using `npm run tune` to target specific pass rates) and evaluate local agents with `--trials=50` or `100`.
+3. **Test `Jev` `raw` vs `effects`**: Recorded `results/jev-raw-v1` only evaluates `raw` observations. Running a bounded `--mode=effects` evaluation directly tests the *Code Owns the Simulation, Jev Owns the Evaluation* hypothesis (requires explicit user/budget approval for paid API calls).
+4. **Human playtesting & calibration**: Add a server endpoint (e.g. `POST /api/human-run`) to record human traces and per-move `think_ms`, calibrate Roohi et al.'s population parameters (`skillOffset`, `persistence`, `boredom`) to real human cohorts, and optionally train a supervised human-like CNN (Gudmundsson et al. 2018) on the collected human moves.
