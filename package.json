@@ -7,6 +7,7 @@
     "test": "node --test",
     "evaluate": "node scripts/evaluate.js",
     "tune": "node scripts/tune.js",
+    "difficulty": "node scripts/predict-difficulty.js",
     "jev:smoke": "node scripts/jev-smoke.js"
   }
 }

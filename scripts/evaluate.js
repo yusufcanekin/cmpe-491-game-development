@@ -21,7 +21,7 @@ const maxCalls = Number(args['max-calls'] || 0);
 const mcRollouts = Number(args.rollouts || 8);
 const levels = args.levels ? String(args.levels).split(',').map(n => Number(n) - 1) : LEVELS.map((_, i) => i);
 
-const KNOWN = ['random', 'greedy', 'mock', 'mc', 'jev'];
+const KNOWN = ['random', 'greedy', 'mock', 'mc', 'ppo', 'jev'];
 if (!agents.every(a => KNOWN.includes(a))) throw new Error(`Unknown agent. Use: ${KNOWN.join(',')}`);
 if (!Number.isInteger(trials) || trials < 1 || trials > 10000) throw new Error('Invalid --trials');
 if (!['raw', 'effects'].includes(mode)) throw new Error('Invalid --mode');

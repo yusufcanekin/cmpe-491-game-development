@@ -229,3 +229,4 @@ __marimo__/
 results/**/progress.jsonl
 results/runner-check/
 node_modules/
+python/*.zip

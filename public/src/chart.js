@@ -1,6 +1,6 @@
 // Grouped bar chart (completion rate per level × agent, with Wilson 95% whiskers) and summary table.
-const AGENT_ORDER = ['random', 'greedy', 'mock', 'mc', 'jev'];
-export const AGENT_LABELS = {random: 'Random', greedy: 'Greedy', mock: 'Mock', mc: 'Monte Carlo', jev: 'Jev'};
+const AGENT_ORDER = ['random', 'greedy', 'mock', 'mc', 'ppo', 'jev'];
+export const AGENT_LABELS = {random: 'Random', greedy: 'Greedy', mock: 'Mock', mc: 'Monte Carlo', ppo: 'PPO (DRL)', jev: 'Jev'};
 const seriesColor = agent => `var(--s-${agent === 'mock' ? 'greedy' : agent})`;
 
 const pct = v => v == null ? '—' : `${Math.round(v * 100)}%`;

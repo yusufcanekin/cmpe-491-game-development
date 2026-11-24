@@ -7,7 +7,7 @@ import {STATUS_LABELS, coord, turnCount, stateAt, firstDifference, describeDecis
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const AGENT_ORDER = ['random', 'greedy', 'mock', 'mc', 'jev'];
+const AGENT_ORDER = ['random', 'greedy', 'mock', 'mc', 'ppo', 'jev'];
 const agentLabel = agent => AGENT_LABELS[agent] ?? agent;
 const agentColor = agent => `var(--s-${agent === 'mock' ? 'greedy' : agent})`;
 

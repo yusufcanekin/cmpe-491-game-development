@@ -1,4 +1,6 @@
 import {Game, SIZE} from './engine.js';
+import {compileActor, SWAP_TO_INDEX} from './ppo-inference.js';
+import ppoModel from './ppo-model.js';
 
 export const PROMPT_VERSION = 'match3-choice-v1';
 export const TILE_NAMES = ['blue', 'coral', 'yellow', 'green', 'purple'];
@@ -97,10 +99,32 @@ export function monteCarloPolicy(seed, {rollouts = 8} = {}) {
   };
 }
 
+let cachedPpoActor = null;
+const getPpoActor = () => (cachedPpoActor ??= compileActor(ppoModel));
+
+/** MaskablePPO actor choice from raw board, remaining moves, and remaining blue goal. */
+export function ppoChoice(observation) {
+  const {candidates} = observation;
+  if (candidates.length === 1) return candidates[0].id;
+  const boardIndices = observation.board.map(row => row.map(name => TILE_NAMES.indexOf(name)));
+  const logits = getPpoActor().logits(boardIndices, observation.moves_remaining, observation.objective.remaining);
+  let bestId = candidates[0].id;
+  let bestScore = -Infinity;
+  for (const c of candidates) {
+    const score = logits[SWAP_TO_INDEX[c.id]];
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = c.id;
+    }
+  }
+  return bestId;
+}
+
 export const AGENTS = {
   random: {label: 'Random', describe: 'Geçerli hamlelerden rastgele birini seçer.'},
   greedy: {label: 'Greedy', describe: 'Anında en çok maviyi patlatan hamleyi seçer.'},
   mc: {label: 'Monte Carlo', describe: 'Her hamleyi geleceği örnekleyerek simüle eder, kazanma oranı en yüksek olanı seçer.'},
+  ppo: {label: 'PPO (DRL)', describe: 'Rastgele tahtalarda eğitilmiş MaskablePPO sinir ağı ile ham tahtadan hamle seçer.'},
 };
 
 /** Build a local (free, deterministic per seed) policy: observation -> action id. */
@@ -108,5 +132,6 @@ export function makePolicy(agent, seed, options = {}) {
   if (agent === 'random') return randomPolicy(seed);
   if (agent === 'greedy' || agent === 'mock') return greedyChoice;
   if (agent === 'mc') return monteCarloPolicy(seed, options);
+  if (agent === 'ppo') return ppoChoice;
   throw new Error(`Unknown local agent: ${agent}`);
 }
