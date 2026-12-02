@@ -159,3 +159,9 @@ npm run evaluate -- --agents=random,greedy,mc,ppo --trials=50 --mode=raw --rollo
 2. **Expand the level corpus**: Three levels (`LEVELS[0..2]`) are not enough for statistically meaningful rank correlations (`Spearman ρ` / `Pearson r`), and 20 trials yield wide Wilson intervals. Define a broader corpus of 10–15+ levels spanning easy→hard regimes (using `npm run tune` to target specific pass rates) and evaluate local agents with `--trials=50` or `100`.
 3. **Test `Jev` `raw` vs `effects`**: Recorded `results/jev-raw-v1` only evaluates `raw` observations. Running a bounded `--mode=effects` evaluation directly tests the *Code Owns the Simulation, Jev Owns the Evaluation* hypothesis (requires explicit user/budget approval for paid API calls).
 4. **Human playtesting & calibration**: Add a server endpoint (e.g. `POST /api/human-run`) to record human traces and per-move `think_ms`, calibrate Roohi et al.'s population parameters (`skillOffset`, `persistence`, `boredom`) to real human cohorts, and optionally train a supervised human-like CNN (Gudmundsson et al. 2018) on the collected human moves.
+
+## GitHub Pages demo
+
+The public demo is hosted at https://yusufcanekin.github.io/cmpe-491-game-development/ . Pushes to `main` run `.github/workflows/pages.yml`: offline tests, `npm run build:pages`, and Pages deployment. Repository Pages must use **GitHub Actions** as its source.
+
+The export contains only `public/` assets plus tracked benchmark summaries and per-episode replay JSON, under `dist/`. It never loads `.env` or packages server code. Browser play, local agents, Web Worker simulations, and saved results/replays work without a backend. Live Jev is disabled in the demo. Human game data is not centrally collected; trace downloads still work. Local `npm start` retains the live API behavior.

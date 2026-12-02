@@ -1,3 +1,4 @@
+import {getResults} from './data.js';
 import {LEVELS} from './engine.js';
 import {AGENTS} from './agents.js';
 import {seedList, summarize} from './simulate.js';
@@ -186,8 +187,7 @@ function exportCsv() {
 
 export async function refreshSavedRuns() {
   try {
-    const res = await fetch('/api/results');
-    state.savedRuns = res.ok ? await res.json() : [];
+    state.savedRuns = await getResults();
   } catch {
     state.savedRuns = [];
   }

@@ -233,3 +233,6 @@ python/*.zip
 
 # Full traces of large benchmarks exceed GitHub file limits; regenerate with npm run evaluate
 results/corpus-v1/runs.jsonl
+
+# Generated Pages artifact
+dist/

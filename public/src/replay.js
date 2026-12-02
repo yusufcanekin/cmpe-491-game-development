@@ -1,3 +1,4 @@
+import {getResults, getReplayIndex, getReplay} from './data.js';
 // Replay viewer: step through saved benchmark episodes, two agents side by side on the same level and seed.
 import {LEVELS, SIZE} from './engine.js';
 import {TILE_NAMES} from './agents.js';
@@ -31,12 +32,6 @@ const state = {
 const ms = base => reducedMotion() ? 0 : base / state.speed;
 const maxTurn = () => Math.max(0, ...state.views.map(v => turnCount(v.ep)));
 
-async function fetchJson(url) {
-  const res = await fetch(url);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `İstek başarısız (${res.status})`);
-  return data;
-}
 
 function setNotice(text) {
   const box = $('#replay-boards');
@@ -330,8 +325,8 @@ function syncSelectors() {
 async function fetchEpisode(agent) {
   const key = `${state.runId}|${state.level}|${agent}|${state.seed}`;
   if (!state.episodeCache.has(key)) {
-    const params = new URLSearchParams({run: state.runId, level: state.level, agent, seed: state.seed});
-    state.episodeCache.set(key, fetchJson(`/api/replay?${params}`).catch(e => {
+    const params = {run: state.runId, level: state.level, agent, seed: state.seed};
+    state.episodeCache.set(key, getReplay(params).catch(e => {
       state.episodeCache.delete(key);
       throw e;
     }));
@@ -384,7 +379,7 @@ async function selectRun(id) {
   const token = ++state.token;
   setNotice('Yükleniyor…');
   try {
-    const index = await fetchJson(`/api/replays?run=${encodeURIComponent(id)}`);
+    const index = await getReplayIndex(id);
     if (token !== state.token) return;
     state.index = index;
     syncSelectors();
@@ -397,7 +392,7 @@ async function selectRun(id) {
 /** Called when the tab opens: refresh the list of saved runs and load the first one once. */
 export async function refreshReplayRuns() {
   try {
-    state.runs = await fetchJson('/api/results');
+    state.runs = (await getResults()).filter(run => run.hasReplays !== false);
   } catch {
     state.runs = [];
   }

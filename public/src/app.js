@@ -1,3 +1,4 @@
+import {getStatus} from './data.js';
 import {initPlay, setJevAvailable} from './play.js';
 import {initSim, refreshSavedRuns} from './sim.js';
 import {initReplay, refreshReplayRuns} from './replay.js';
@@ -19,8 +20,8 @@ function selectTab(name) {
 async function loadStatus() {
   const pill = $('#jev-status');
   try {
-    const status = await (await fetch('/api/status')).json();
-    pill.textContent = status.jev ? `Jev · ${status.model}` : 'Jev · anahtar yok';
+    const status = await getStatus();
+    pill.textContent = status.static ? 'Demo · canlı Jev kapalı' : status.jev ? `Jev · ${status.model}` : 'Jev · anahtar yok';
     pill.classList.toggle('on', status.jev);
     setJevAvailable(status.jev);
   } catch {
