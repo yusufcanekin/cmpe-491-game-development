@@ -18,6 +18,11 @@ jobs:
           node-version: '22'
       - run: npm test
       - run: npm run build:pages
+        env:
+          # Repository variables (Settings → Secrets and variables → Actions → Variables).
+          # Leave unset to deploy without session logging.
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

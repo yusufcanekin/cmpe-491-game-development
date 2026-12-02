@@ -1,6 +1,7 @@
 import {attachSwipe} from './swipe.js';
 import {Game, LEVELS, SIZE} from './engine.js';
 import {observe, monteCarloPolicy, ppoChoice, TILE_NAMES} from './agents.js';
+import {sendSession} from './telemetry.js';
 
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -30,7 +31,20 @@ const state = {
   decisions: [],
   mcPolicy: null,
   lastMove: [],
+  hints: 0,
+  startedAt: 0,
+  sessionId: null,
+  reported: false,  // this game's row was already sent
 };
+
+/** Send the current game once: when it ends, or as 'abandoned' if left after at least one move. */
+function report({abandoned = false} = {}) {
+  const {game} = state;
+  if (state.reported || !game.turns.length || (!abandoned && game.status === 'playing')) return;
+  state.reported = true;
+  sendSession({game, decisions: state.decisions, hints: state.hints, startedAt: state.startedAt,
+    sessionId: state.sessionId, abandoned: game.status === 'playing'});
+}
 
 // ───────── Rendering ─────────
 
@@ -195,6 +209,7 @@ async function playMove(a, b, actor, decision = null) {
   addLogEntry({actor, a, b, gained, chain: frames.length});
   setMessage(gained ? `+${gained} mavi${frames.length > 1 ? ` · ${frames.length}× zincir` : ''}` : 'Mavi toplanmadı.');
   render();
+  report();
   return true;
 }
 
@@ -290,6 +305,7 @@ async function toggleAuto() {
 function showHint() {
   const a = state.game.greedy();
   if (!a) return;
+  state.hints++;
   state.selected = null;
   render(undefined, {hint: [a.a, a.b]});
   setMessage('İşaretli iki taşı değiştirmeyi dene (greedy önerisi).');
@@ -307,8 +323,10 @@ function downloadTrace() {
 // ───────── Lifecycle ─────────
 
 function start(level = state.game?.level ?? 0) {
+  if (state.game) report({abandoned: true});
   state.token++;
-  Object.assign(state, {game: new Game(level), selected: null, busy: false, auto: false, decisions: [], lastMove: []});
+  Object.assign(state, {game: new Game(level), selected: null, busy: false, auto: false, decisions: [], lastMove: [],
+    hints: 0, startedAt: Date.now(), sessionId: crypto.randomUUID(), reported: false});
   state.mcPolicy = monteCarloPolicy(state.game.seed, {rollouts: 8});
   $('#log').replaceChildren();
   $('#log-count').textContent = 0;
@@ -335,6 +353,7 @@ export function initPlay() {
   $('#reset').onclick = () => start();
   $('#again').onclick = () => start();
   $('#download').onclick = downloadTrace;
+  addEventListener('pagehide', () => report({abandoned: true}));
   start(0);
   updateAgentInfo();
 }
