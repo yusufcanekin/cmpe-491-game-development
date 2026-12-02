@@ -8,7 +8,11 @@ import {resolve, join} from 'node:path';
 const dist=resolve('dist');
 await rm(dist,{recursive:true,force:true});
 await cp('public',dist,{recursive:true});
-await writeFile(join(dist,'runtime-config.json'),JSON.stringify({static:true}));
+// Supabase anon/publishable key is public by design (table is insert-only, see supabase/schema.sql).
+const {SUPABASE_URL:url,SUPABASE_ANON_KEY:key}=process.env;
+if(Boolean(url)!==Boolean(key))throw new Error('Set both SUPABASE_URL and SUPABASE_ANON_KEY, or neither');
+if(url&&!/^https:\/\/[\w.-]+$/.test(url.replace(/\/$/,'')))throw new Error('SUPABASE_URL must look like https://<project>.supabase.co');
+await writeFile(join(dist,'runtime-config.json'),JSON.stringify({static:true,...(url&&{telemetry:{url,key}})}));
 await writeFile(join(dist,'.nojekyll'),'');
 const tracked=execFileSync('git',['ls-files','-z','results']).toString().split('\0').filter(Boolean);
 const summaries=tracked.filter(p=>/^results\/[\w.-]+\/summary\.csv$/.test(p)).sort();
@@ -37,4 +41,4 @@ for(const file of summaries){
 }
 await mkdir(join(dist,'data'),{recursive:true});
 await writeFile(join(dist,'data','results.json'),JSON.stringify(runs));
-console.log(`Pages export: ${runs.length} benchmark summaries, ${runs.filter(r=>r.hasReplays).length} replay collections → dist/`);
+console.log(`Pages export: ${runs.length} benchmark summaries, ${runs.filter(r=>r.hasReplays).length} replay collections → dist/ (session logging ${url?'on':'off'})`);

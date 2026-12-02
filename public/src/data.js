@@ -5,7 +5,7 @@ async function json(url) {
   if (!response.ok) throw new Error(`Veri yüklenemedi (${response.status})`);
   return response.json();
 }
-const config = json(new URL('runtime-config.json', root));
+export const config = json(new URL('runtime-config.json', root));
 export async function getStatus() {
   return (await config).static ? {jev:false,static:true} : json('/api/status');
 }

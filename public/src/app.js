@@ -1,4 +1,5 @@
-import {getStatus} from './data.js';
+import {config, getStatus} from './data.js';
+import {initTelemetry} from './telemetry.js';
 import {initPlay, setJevAvailable} from './play.js';
 import {initSim, refreshSavedRuns} from './sim.js';
 import {initReplay, refreshReplayRuns} from './replay.js';
@@ -30,6 +31,7 @@ async function loadStatus() {
   }
 }
 
+initTelemetry(config);
 initPlay();
 initSim();
 initReplay();

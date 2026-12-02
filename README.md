@@ -47,6 +47,12 @@ The smoke script makes at most one live request. The evaluation call limit appli
 
 Each results directory contains `runs.jsonl` (boards, actions, cascades, decisions, model versions, usage, latency and errors), `summary.csv` (completion rates, Wilson 95% intervals, moves on wins, remaining goal on losses, dead boards and usage), and `config.json` (seeds, observation/prompt versions and call budget). Monetary cost is not estimated from token usage; use actual provider billing when reporting cost. These are **agent-based difficulty estimates**, not human difficulty. Twenty trials is exploratory, and the three level labels are provisional. No development/test split or human validation has been established.
 
+## Human play sessions (Supabase)
+
+The GitHub Pages build can log anonymous play sessions to a Supabase table, for human difficulty data. One row per game is sent when it ends (`won`/`lost`/`dead`), or as `abandoned` when the player restarts, switches level or closes the page after at least one move. A row holds the 1-based level, seed, outcome, blue collected, moves used, human vs. agent moves, hint count, duration, a random per-browser `player_id`, and the swaps as `[a, b, actor, collected_after]`. Boards are reproducible from level + seed + swaps. Local `npm start` play is never sent.
+
+Setup: run `supabase/schema.sql` in the Supabase SQL editor (creates `play_sessions`, insert-only for the public key), then add the repository **variables** `SUPABASE_URL` and `SUPABASE_ANON_KEY` (anon or publishable key, never the service_role/secret key) under Settings → Secrets and variables → Actions, and re-run the Pages workflow. Read the data from the Supabase dashboard or export it as CSV.
+
 ## Difficulty tuner
 
 `npm run tune` finds, per level, the move budget (or blue goal) at which a local agent's completion rate is closest to a target. No API calls.
