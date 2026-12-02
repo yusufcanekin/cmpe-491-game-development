@@ -1,3 +1,4 @@
+import {attachSwipe} from './swipe.js';
 import {Game, LEVELS, SIZE} from './engine.js';
 import {observe, monteCarloPolicy, ppoChoice, TILE_NAMES} from './agents.js';
 
@@ -18,6 +19,8 @@ const AGENT_INFO = {
 };
 const ACTOR_NAMES = {human: 'Sen', greedy: 'Greedy', mc: 'Monte Carlo', ppo: 'PPO (DRL)', jev: 'Jev'};
 
+let cancelDrag = () => {};
+
 const state = {
   game: null,
   selected: null,
@@ -32,6 +35,7 @@ const state = {
 // ───────── Rendering ─────────
 
 function render(board = state.game.board, {hint = []} = {}) {
+  cancelDrag();
   const {game} = state;
   const playing = game.status === 'playing';
   const tiles = board.flatMap((row, r) => row.map((v, c) => {
@@ -309,7 +313,7 @@ function start(level = state.game?.level ?? 0) {
   $('#log').replaceChildren();
   $('#log-count').textContent = 0;
   $('#log-empty').hidden = false;
-  setMessage('Komşu iki taşı seçerek yer değiştir.');
+  setMessage('Taşı komşusuna doğru kaydır veya iki komşu taşı seç.');
   renderLevels();
   render();
 }
@@ -320,6 +324,10 @@ function updateAgentInfo() {
 }
 
 export function initPlay() {
+  cancelDrag = attachSwipe($('#board'), {
+    canInteract: () => !state.busy && !state.auto && state.game?.status === 'playing',
+    onSwipe: (a, b) => playMove(a, b, 'human'),
+  });
   $('#agent-select').onchange = updateAgentInfo;
   $('#agent-step').onclick = agentStep;
   $('#agent-auto').onclick = toggleAuto;
